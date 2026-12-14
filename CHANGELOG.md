@@ -1,0 +1,26 @@
+# Changelog
+
+## 0.7.1 (2026-12-15)
+- Small wording changes. Nothing else changed.
+
+## 0.7 (2026-12-15)
+- "Show anyway" now turns the cover to dust.
+
+## 0.6 (2026-12-15)
+- New green logo and icon.
+
+## 0.5 (2026-12-15)
+- Antispoiler is now called Doomless. It updates older versions in place and keeps your settings.
+
+## 0.4 (2026-12-14)
+- Smart check (beta, off by default): a small on-device language model for spoilers that don't name Marvel.
+- The APK grew from 15 MB to 95 MB.
+
+## 0.3 (2026-12-14)
+- Hidden Reels are blurred. Plain black is still available.
+
+## 0.2 (2026-12-14)
+- Many more names in English and Cyrillic.
+
+## 0.1 (2026-12-14)
+- First version: covers the next Reel and checks its caption and video text.

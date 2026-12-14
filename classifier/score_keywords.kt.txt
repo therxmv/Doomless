@@ -1,0 +1,16 @@
+package com.antispoiler.app.match
+import org.junit.Test
+import java.io.File
+// Copy into the app's test folder to score the keyword list on the test sets, then remove it again.
+class TmpKeywordScore {
+  @Test fun score() {
+    val m = TopicMatcher(listOf(Presets.marvel), Strictness.STRICT); val dir = "../../classifier"
+    for (n in listOf("names", "fresh", "written", "real")) {
+      val r = File("$dir/test_$n.tsv").readLines().map { it.split("\t") }.map { (y, g, t) -> Triple(y == "1", g, t) to (m.find(t, Source.CAPTION) ?: m.find(t, Source.VIDEO))?.term }
+      val s = r.filter { it.first.first }; val h = r.filter { !it.first.first && it.first.second != "marvel" }
+      println("SCORE $n: spoilers caught ${s.count { it.second != null }}/${s.size}, harmless hidden ${h.count { it.second != null }}/${h.size}")
+      s.filter { it.second == null }.forEach { println("SCORE    missed ${it.first.third}") }
+      if (n in listOf("names", "real")) h.filter { it.second != null }.forEach { println("SCORE    hid [${it.second}] ${it.first.third}") }
+    }
+  }
+}

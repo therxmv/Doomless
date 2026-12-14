@@ -1,0 +1,146 @@
+# Findings
+
+Measurements and surprises from building Doomless, oldest first. Versions 0.1 to 0.4 were called Antispoiler.
+
+# Reels probe findings (2026-12-14)
+
+Pixel 8, Android 17 (SDK 37), Instagram 458.0.0.58.163. About 20 Reels, adb-injected swipes.
+
+## Next Reel
+- At rest the next Reel is NOT readable: not in the normal tree, not by view-ID lookup, and not attached in the
+  view dump (`clips_viewer_view_pager` is a ViewPager2 with one attached page).
+- During a swipe, `findAccessibilityNodeInfosByViewId` returns current + incoming page with live bounds:
+  - incoming `clips_media_component` (author in contentDescription): first seen 54-152 ms after touch
+  - incoming `clips_caption_component`: ~300 ms after touch (Litho mounts it when its own strip enters the screen)
+  - page settled: ~350-400 ms after touch
+- One slow swipe showed an empty caption node first; treat empty as "not ready", not "clean".
+
+## Triggers
+- TYPE_VIEW_SCROLLED first arrives with 766-1178 px of 2200 already scrolled. Too late to start the cover.
+- 1px TYPE_ACCESSIBILITY_OVERLAY + FLAG_WATCH_OUTSIDE_TOUCH gets ACTION_OUTSIDE 1-5 ms after finger down. Use this.
+- Full tree walk during a swipe: 420-514 ms. Never do it there. ID lookup for the page: p50 5 ms, p90 10 ms.
+  Page + caption text: mostly 16-36 ms, worst seen 174 ms.
+
+## Cover and capture
+- Opaque overlay first frame: 43-52 ms after addView. Keep the window attached and only move/show it.
+- `takeScreenshotOfWindow` sees playing video under the cover, without the cover. Not a secure window.
+  Capture 22-69 ms; hardware-to-software copy 51-101 ms (first call 476 ms). Min interval 333 ms.
+
+## Caption
+- Collapsed captions are cut off at one line ("..."); the hidden part is not in the tree.
+- ACTION_CLICK on the caption opens the comments sheet, so do not expand automatically.
+
+## Other pages
+- "Suggested for you" pages have no `clips_media_component`. Ads are normal Reels ("Sponsored Reel by ...").
+
+## Not tested
+OCR speed, cover following the page, real finger swipes, very fast flings, other phones or Instagram versions.
+
+# App findings (2026-12-14, same phone)
+
+- ID lookups also miss photo posts and "Suggested for you"; those are found as children of the pager.
+- Many Reels open on a still image without text. One empty text check proves nothing, so Strict checks twice,
+  and looks once more about 0.7 s after showing a Reel.
+- Memes run text edge to edge. Cropping the right side to save time turned "doomsday" into "doomsd".
+- Text recognition takes 0.35-0.5 s: accessibility services run on the `foreground` cpuset, without the big cores.
+- The cover must be drawn before the caption is looked up, and well ahead of the Reel. In a fast flick, one or two
+  frames still show a thin strip of the next Reel.
+- AGP 9 needs `android.r8.strictFullModeForKeepRules=false`, or ML Kit crashes the release build on start.
+  Always test the release APK, not just debug.
+- Not exercised: the caption check for photo posts, the "can't read Reels" warning, phones other than the Pixel 8.
+- Next: Cyrillic text in the video, then a small multilingual text classifier after the keyword check.
+
+# Text classifier, first baseline (2026-12-14)
+
+- Data: 4,638 generated texts from 323 sentence patterns (English and Cyrillic), all written by Claude. Invented or older-film plots only.
+- Tiny model (hashed words and letter groups, logistic regression), threshold 0.5:
+  - random split: 401/401 spoilers caught, 0/526 harmless hidden. Meaningless: the same patterns are on both sides.
+  - unseen patterns: 1835/2135 caught, 282/2503 harmless hidden.
+  - separately written texts: 26/36 caught, 3/36 harmless hidden (Cyrillic 13/20, English 13/16 caught).
+  - real harmless Marvel captions from the phone: 1/19 hidden. Unrelated real captions: 6/28 hidden.
+- At threshold 0.3: 34/36 caught, 13/36 harmless hidden, 3/19 real Marvel captions hidden.
+- The real captions contain no real spoilers, so catching real spoilers is unmeasured.
+- test_written.tsv has the same author as the training data, so it is easier than real life.
+
+# MiniLM classifier (2026-12-14)
+
+- paraphrase-multilingual-MiniLM-L12-v2 (Apache 2.0), word embeddings frozen, 3 epochs, about a minute per run on the Mac.
+- First texts only: no clear win on separately written sentences. Adding 200 patterns (scenes told loosely, figurative jokes) fixed that.
+- test_fresh.tsv (80 sentences) was locked before those texts were written. test_written.tsv is no longer independent.
+  Both have the same author as the training texts, and neither contains real Reels spoilers.
+- Cutoffs come from unseen training patterns only. Fresh test, three runs each, new texts:
+  - MiniLM (95% cutoff): 36, 34, 35 of 40 caught; 0, 3, 6 of 40 harmless hidden.
+  - small model (90% cutoff): 37, 36, 35 caught; 10, 7, 9 hidden.
+- Saved model = run 1, vocabulary cut 250,002 -> 62,665, int8: 46.4 MB + 2.5 MB tokenizer (full size 471 MB). Cutoff 0.891.
+  Same fresh result after shrinking: 36/40 caught, 0/40 hidden. 0/19 real Marvel captions hidden. 3 ms per text on the Mac; phone not measured.
+- The app's keyword filter (Strict) on the fresh test: 6/40 spoilers caught, 34/40 harmless hidden. Keywords or model: 36/40.
+  Keywords miss names such as Wanda, Gamora, Mysterio, Galactus, Стрендж, Канг, and first names alone (Steve, Tony).
+  So the model must read every Reel's text, not only those with a keyword hit. The test lines carry no hashtags, which real posts often do.
+- Rebuild: make_data.py, extra_data.py, train_minilm.py <model> <out> train_v2.tsv, shrink.py, check_final.py.
+
+# Keyword gap closed in 0.2 (2026-12-14)
+
+- Two causes: missing names, and Cyrillic names listed in one form only. Added both.
+- First names too common to block alone count in pairs ("Steve" + "Peggy"). Deliberately not used: питер, наташа, один, vision, strange, charles.
+- "gambit" moved to pairs (chess), "doom scrolling" no longer counts as Doom.
+- Spoilers caught, Strict: test_names.tsv (locked before the change) 30/30 on the first try, ordinary lookalikes hidden 2/40, then 1/40 after a fix.
+  test_fresh.tsv 6 -> 32 of 40, test_written.tsv 13 -> 21 of 36. Both were already known when the names were chosen.
+- Unrelated real captions hidden: 0/28. Harmless Marvel posts are hidden more than before (38/40 on test_fresh.tsv), as intended for the premiere.
+- score_keywords.kt.txt in classifier/ reruns these numbers.
+- On the phone: test build 33 Reels, 11 hidden (all on avengers, doomsday, marvel, spider man, x men), 22 shown, no false alarms;
+  decision a median 0.42 s after a Reel stops, 0.93 s at most. Release build 14 Reels, 2 hidden, no crash.
+  No real Reel has triggered one of the newly added names yet.
+
+# Blur cover in 0.3 (2026-12-14)
+
+- Uses Window.setBackgroundBlurRadius on a Dialog window (radius 150 px plus a dark tint). Live, and no text was readable in any of the 10 blurred Reels compared.
+- The window blurs its full area. To blur only the covered strip, a new background is set after the blur exists; its callback is the
+  LayerDrawable that holds the blur. Blur must be requested before the window opens, because Android enables it asynchronously.
+- If the blur layer can't be reached or cross-window blur is off, the cover is solid black.
+- Instagram's late frames over 10 swipes: blur 1.12% and 0.79%, black 1.13%. This doesn't include the GPU work for the blur or battery use.
+- Not exercised: battery saver switching blur off and on, phones without blur support.
+
+# Smart check (MiniLM) in 0.4 (2026-12-14)
+
+- Optional, off by default, only in Strict and Super strict with the Marvel topic on. It runs after the keywords let a text through,
+  so it can hide more Reels but never show one. ONNX Runtime 1.32.0, model read in place from the APK.
+- UnigramTokenizer.kt gives the same pieces as the original tokenizer on 6,888 texts (unit test). classifier/export_app.py writes the assets and fixtures.
+- Pixel 8, same 199 texts as on the Mac: no score differs at four decimals. Median 5.5 ms in the foreground.
+  Inside the service, on the slower cores: median 39 ms, max 133 ms. Loading 0.4-1.1 s. About 47 MB more memory (286 vs 238 MB).
+- Real feed, Strict, 80 Reels: keywords hid 27, the model 3 more of the other 53. All 3 were false alarms for Marvel: two Hunger Games posts and
+  one about a character's death in another book series. It caught no real Marvel spoiler the keywords had missed; none was seen in the feed.
+- Decision a median 0.47 s after a Reel stops, 1.09 s at most (0.2 without the model: 0.42 and 0.93).
+- Some misread Cyrillic in capitals still reaches the model; none of it passed the cutoff.
+- Minified build: model loads and scores (checked with a logging copy of the same build). APK 95 MB, up from 15 MB.
+- Not tested: Super strict with the model, battery use, other phones.
+
+# Renamed to Doomless in 0.5 (2026-12-15)
+
+- Only the visible name and icon changed. The application ID stays com.antispoiler.app and the signing key is the same, so it updates 0.1-0.4 in place.
+  Changing either would make it a second app, without the settings and the Accessibility permission.
+- Icon files come from logo/build_final.py. The old bitmap icons are gone: Android 8+ doesn't use them and the app needs Android 14.
+- Pixel 8: updated over 0.4, protection stayed on, settings kept. 8 Reels, 2 hidden, no crash.
+- One of the 6 shown Reels had Ukrainian text in the video naming Doomsday ("...spoilers for Doomsday", spelled Думсдей). It wasn't a spoiler,
+  but it is a real case of the known gap: text in Cyrillic inside a video isn't read.
+
+# Green icon in 0.6 (2026-12-15)
+
+- Logo and icon recoloured to Cloak green #14573A and steel #E3E9E6. The code is byte-for-byte the same as in 0.5: only the manifest,
+  the icon and the resource table differ.
+- 26 unit tests pass. Not installed on the phone.
+
+# Reveal effect in 0.7 (2026-12-15)
+
+- "Show anyway" turns the cover and the button to dust, outwards from the button, in about 1.5 s. Dust.kt, two AGSL shaders (Android 13+).
+- Android's live blur can't have holes, so a still blurred picture replaces it: a window capture shrunk 16 times and averaged on the CPU. 42-89 ms on the Pixel 8.
+  If it isn't ready within 450 ms, or animations are off in Android, the cover just disappears as before.
+- A touch during the effect fades it in 150 ms; the next Reel gets its normal cover.
+- Pixel 8: the first version needed up to 57 ms of GPU time a frame. Split into a sharp, cheap layer and flying grains at half size:
+  984 frames in 8 s with none late on a sample picture. Final build in Instagram: 2 reveals, 206-207 frames each, 1 late each, GPU at most 12 ms.
+- Closing the cover after leaving Instagram is as fast as in 0.6 (about 0.55 s on an emulator).
+- Once, on the emulator, the service didn't start after an update until the app was opened. Later updates all worked; cause unknown.
+- Testing: never run "am force-stop com.antispoiler.app" on a real phone. Android then turns off the app's Accessibility permission.
+- src/debug/DustPreviewActivity shows the effect on a sample picture, without Instagram (test builds only).
+- The Smart check hid a Ukrainian sweets advert during this test: a false alarm.
+- A Reel about a Doomsday fan site, with the film's logo on a laptop screen, was shown in Super strict with Smart check on, even after swiping away
+  and back. The text reader probably got the stylised, half cut-off lettering wrong. Not investigated yet.

@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="service_description">Ховає можливі спойлери в Instagram Reels. Читає автора, підпис і текст у відео, і лише поки відкрито Instagram. Усе перевіряється на цьому телефоні: додаток не має доступу до інтернету й нічого з цього не зберігає.</string>
+    <string name="show_anyway">Усе одно показати</string>
+    <string name="possible_spoiler">Можливий спойлер</string>
+    <string name="unreadable">Не вдалося перевірити цей Reel</string>
+    <string name="unreadable_detail">Немає тексту. Гортайте далі або відкрийте.</string>
+    <string name="cannot_read_reels">Doomless зараз не може читати Reels. Можливо, Instagram змінився, тож спойлери можуть проскочити.</string>
+    <string name="status_on">Захист увімкнено</string>
+    <string name="status_paused">Захист призупинено</string>
+    <string name="status_off">Залишився один крок</string>
+    <string name="status_off_detail">Увімкніть Doomless у налаштуваннях спеціальних можливостей, у розділі завантажених додатків. Якщо перемикач заблоковано, відкрийте «Про додаток» → ⋮ → «Дозволити обмежені налаштування» і спробуйте ще раз.</string>
+    <string name="open_accessibility">Спеціальні можливості</string>
+    <string name="open_app_info">Про додаток</string>
+    <string name="no_instagram">Instagram не встановлено на цьому телефоні.</string>
+    <string name="stats">Перевірено Reels: %1$d, приховано: %2$d</string>
+    <string name="last_checked">Остання перевірка: %1$s</string>
+    <string name="never_checked">Ще нічого не перевірено. Відкрийте Instagram і прогортайте кілька Reels.</string>
+    <string name="strictness">Суворість</string>
+    <string name="relaxed">М\'яка</string>
+    <string name="relaxed_detail">Ховає Reels, де тему названо в підписі чи хештегах. Без екрана під час перевірки, текст у відео не читається.</string>
+    <string name="strict">Сувора</string>
+    <string name="strict_detail">На мить закриває кожен Reel. Також шукає персонажів, акторів і англійський текст у відео.</string>
+    <string name="super_strict">Дуже сувора</string>
+    <string name="super_strict_detail">Як сувора, але перевіряє знову приблизно щосекунди й не показує Reels без тексту. Витрачає більше заряду.</string>
+    <string name="cover">Екран приховування</string>
+    <string name="cover_blur">Розмиття</string>
+    <string name="cover_blur_detail">Розмиває Reel так, що текст не прочитати. Кольори й великі форми видно. Стає чорним, коли телефон вимикає розмиття, наприклад у режимі заощадження заряду.</string>
+    <string name="cover_black">Чорний</string>
+    <string name="cover_black_detail">Reel не видно зовсім.</string>
+    <string name="smart">Розумна перевірка (бета)</string>
+    <string name="smart_detail">Ховає ще й Reels, які звучать як спойлер Marvel, навіть без назв. Інколи ховає й безпечні.</string>
+    <string name="smart_unusable">Працює в режимах «Сувора» та «Дуже сувора», коли ввімкнено Avengers / Marvel.</string>
+    <string name="smart_hit">Схоже на спойлер</string>
+    <string name="topics">Ховати ці теми</string>
+    <string name="marvel_detail">Фільми, персонажі й актори англійською та кирилицею</string>
+    <string name="add_topic">Додати тему</string>
+    <string name="edit_topic">Змінити тему</string>
+    <string name="topic_name">Назва</string>
+    <string name="topic_keywords">Слова для пошуку</string>
+    <string name="topic_keywords_hint">Через кому. Додайте імена персонажів та інші мови.</string>
+    <string name="save">Зберегти</string>
+    <string name="cancel">Скасувати</string>
+    <string name="delete">Видалити</string>
+    <string name="limits">Не ловить спойлери, які лише промовляють або показують без тексту. Текст кирилицею в самому відео поки не читається, лише підписи й хештеги.</string>
+</resources>

@@ -1,0 +1,23 @@
+# Signing key: whoever has it can publish fake updates
+*.jks
+*.keystore
+keystore.properties
+
+# Built apps go to GitHub Releases
+*.apk
+*.aab
+
+# Local and generated
+local.properties
+.gradle/
+.kotlin/
+build/
+.idea/
+*.iml
+.DS_Store
+__pycache__/
+
+# Same model as antispoiler/app/src/main/assets/smart; classifier/shrink.py makes it
+classifier/model/
+# Captions by real people from a private feed
+classifier/test_real.tsv
