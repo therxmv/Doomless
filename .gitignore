@@ -21,3 +21,10 @@ __pycache__/
 classifier/model/
 # Captions by real people from a private feed
 classifier/test_real.tsv
+
+# Logo drafts: exploration scripts kept locally, and the concepts they draw (regenerable)
+/logo/build2.py
+/logo/colour_options.py
+/logo/concepts/
+/logo/round2/
+/logo/*.png
