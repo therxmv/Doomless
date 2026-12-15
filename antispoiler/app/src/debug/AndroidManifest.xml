@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application>
-        <!-- Test builds only: adb shell am start -n com.antispoiler.app/.SelfTestActivity -->
+        <!-- Test builds only: adb shell am start -n com.therxmv.doomless/.SelfTestActivity -->
         <activity android:name=".SelfTestActivity" android:exported="true" />
         <activity android:name=".DustPreviewActivity" android:exported="true" />
     </application>

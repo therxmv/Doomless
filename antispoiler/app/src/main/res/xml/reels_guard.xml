@@ -8,4 +8,4 @@
     android:description="@string/service_description"
     android:notificationTimeout="0"
     android:packageNames="com.instagram.android,com.zhiliaoapp.musically"
-    android:settingsActivity="com.antispoiler.app.MainActivity" />
+    android:settingsActivity="com.therxmv.doomless.MainActivity" />

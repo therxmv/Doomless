@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased
+- New application ID, com.therxmv.doomless. This version installs as a separate app: uninstall the old Doomless, then set this one up and turn on its Accessibility permission again. Settings don't carry over.
+
 ## 0.8 (2026-12-15)
 - TikTok support: the For You and Following feeds are covered and checked like Instagram Reels.
 - Shown TikTok videos stay covered a bit longer than Reels: about 0.7 s after they stop, against 0.55 s.

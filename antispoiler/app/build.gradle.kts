@@ -7,10 +7,10 @@ plugins {
 }
 
 android {
-  namespace = "com.antispoiler.app"
+  namespace = "com.therxmv.doomless"
   compileSdk = 36
   defaultConfig {
-    applicationId = "com.antispoiler.app"
+    applicationId = "com.therxmv.doomless"
     minSdk = 34
     targetSdk = 36
     versionCode = 9

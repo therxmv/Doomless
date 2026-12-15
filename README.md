@@ -118,7 +118,7 @@ For a signed release build, put `storeFile`, `alias` and `password` in `antispoi
 
 | Folder | What's inside |
 |---|---|
-| [antispoiler](antispoiler) | The Android app, in Kotlin. Antispoiler was its first name, and the application ID still uses it so that updates work. |
+| [antispoiler](antispoiler) | The Android app, in Kotlin. Antispoiler was its first name; the application ID is now com.therxmv.doomless. |
 | [classifier](classifier) | Training data and scripts for Smart check |
 | [logo](logo) | Logo files and the [logo guide](logo/doomless/GUIDE.md) |
 

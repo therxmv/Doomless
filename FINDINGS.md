@@ -139,7 +139,7 @@ OCR speed, cover following the page, real finger swipes, very fast flings, other
   984 frames in 8 s with none late on a sample picture. Final build in Instagram: 2 reveals, 206-207 frames each, 1 late each, GPU at most 12 ms.
 - Closing the cover after leaving Instagram is as fast as in 0.6 (about 0.55 s on an emulator).
 - Once, on the emulator, the service didn't start after an update until the app was opened. Later updates all worked; cause unknown.
-- Testing: never run "am force-stop com.antispoiler.app" on a real phone. Android then turns off the app's Accessibility permission.
+- Testing: never run "am force-stop com.therxmv.doomless" on a real phone. Android then turns off the app's Accessibility permission.
 - src/debug/DustPreviewActivity shows the effect on a sample picture, without Instagram (test builds only).
 - The Smart check hid a Ukrainian sweets advert during this test: a false alarm.
 - A Reel about a Doomsday fan site, with the film's logo on a laptop screen, was shown in Super strict with Smart check on, even after swiping away
@@ -158,3 +158,11 @@ OCR speed, cover following the page, real finger swipes, very fast flings, other
 - Smart check does badly on TikTok: about 1 in 5 videos without a keyword was hidden (news in Russian and Ukrainian, Arabic, an AI announcement,
   a Lord of the Rings teaser). On Instagram it was 3 in 53.
 - Not tested: TikTok's comments, LIVE previews, Following tab, other TikTok versions, com.ss.android.ugc.trill.
+
+# Package renamed to com.therxmv.doomless (2026-12-15)
+
+- Kotlin package, namespace and application ID changed from com.antispoiler.app to com.therxmv.doomless.
+  Android treats it as a new app: it does not update 0.8 or older, and their settings and Accessibility permission don't carry over.
+  Users uninstall the old app, install this one and turn on protection again.
+- Only names moved: no logic, timing or capture code changed. The antispoiler/ folder and the Antispoiler log tag are unchanged.
+- Not tested: on a phone (installing next to the old app, turning on Accessibility, Instagram and TikTok).
