@@ -220,3 +220,21 @@ The old app (0.8, com.antispoiler.app) is still installed, with its Accessibilit
   Release builds don't log, so the Cyrillic reader running inside the release service wasn't seen directly; the minified self-test shows it loads.
 - Not tested: battery, real finger swipes, phones other than the Pixel 8, a real Reel with Cyrillic Marvel names in the video, misread
   Cyrillic that looks like ordinary lowercase Latin (it isn't picked), rotated or curved text.
+
+## Two ideas to save time, tested and not used (same day)
+
+- int8 (ONNX Runtime static quantization, QDQ, per channel, calibrated on 80 rendered lines with other texts than the tests): 2.4 MB instead of 7.9.
+  Mac: 11.5 instead of 19.6 ms per line; 60/80 test lines exact (fp32 62), 2.2% of characters wrong (1.9%).
+  Phone, in the background with Instagram playing, three runs each: 73-79 instead of 92-102 ms per line, only 1.27 times faster.
+  Self-test pictures: 12 of 20 Cyrillic lines exact instead of 15, 110 instead of 100 wrong characters of 906. Not worth it.
+  Weights-only (dynamic) quantization: 17.0 ms on the Mac, barely faster. Convolutions only: 53/80 exact.
+- Skipping lines ML Kit reads confidently as English, to avoid reading English capitals twice. ML Kit's language guess is
+  per line and often wrong for misread Cyrillic: "en" for 5 of 20 Cyrillic test lines, and on real Reels the Cyrillic lines got 23 different
+  languages. Its confidence separates the rendered test lines (Cyrillic 0.38-0.60, English 0.69-0.90) but not real Reels (70 Reels):
+  real Cyrillic lines went up to 0.81 ("НОВИНКА" in an ad), and lines read for nothing from 0.36 to 0.85.
+  Skip if confidence >= 0.70: 5 of 72 Cyrillic lines lost, 11 of 23 wasted reads saved. Skip if "en" and >= 0.70: 2 lost
+  ("2. Адронний колайдер" at 0.72 and 0.74), 8 saved. Either would miss real Cyrillic text to save about 0.1 s on some English Reels.
+- About a third of captures with picked lines read nothing Cyrillic (23 of 95 lines, and 32 of 113, in two runs of 35 Reels). Each costs 70-95 ms a line.
+- These two runs, decision after a shown Reel stops: median 0.64 s and 0.59 s (35 Reels each).
+- The self-test now has 3 pictures with 15 English lines; all 15 stay as ML Kit read them (none replaced), 12 are read twice.
+  The debug log lists, for each line read again, ML Kit's confidence and language and whether it was Cyrillic.

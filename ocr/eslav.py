@@ -29,6 +29,12 @@ LINES = [
     "СПОЙЛЕРЫ К ФИЛЬМУ", "Мой кот опять уронил чашку", "Съешь ещё этих мягких булок", "Сёння ў кінатэатры",
     "Доктор Дум у новому костюмі", "ДУМСДЕЙ", "Подивився прем'єру вчора", "Обзор без спойлеров",
 ]
+# English lines for the self-test only: the reader must leave them alone, and they show what reading them again costs.
+ENGLISH = [
+    "WHEN YOU SEE IT", "CHRISTMAS COUNTDOWN", "THE PERFECT PUZZLE FOR WINTER", "POV: Football in 27/28", "WAIT FOR THE END",
+    "Fridge of my dreams", "NEW COLLECTION", "THIS IS YOUR SIGN", "BEST COFFEE IN TOWN", "IMAX", "SALE 50% OFF",
+    "how it started vs how it's going", "LIMITED EDITION", "TRY NOT TO LAUGH", "BUY 1 GET 1 FREE",
+]
 FONTS = [f"/System/Library/Fonts/Supplemental/{n}" for n in (
     "Arial.ttf", "Arial Bold.ttf", "Arial Black.ttf", "Arial Narrow Bold.ttf", "Times New Roman.ttf", "Courier New Bold.ttf",
     "Verdana.ttf", "Georgia.ttf", "Trebuchet MS.ttf", "Impact.ttf")] + ["/System/Library/Fonts/Helvetica.ttc", "/System/Library/Fonts/SFNS.ttf"]
@@ -140,19 +146,21 @@ def main():
 
 
 def write_self_test(rng):
-    """Phone-sized pictures with Cyrillic, Latin and mixed lines, for OcrSelfTestActivity. Same text as above."""
+    """Phone-sized pictures for OcrSelfTestActivity: four with the Cyrillic and mixed lines above, three with English lines.
+    selftest.tsv: picture, line, and "cyr" or "en"."""
     out = APP / "debug/assets/ocr"; out.mkdir(parents=True, exist_ok=True)
     rows, order = [], list(LINES); random.Random(3).shuffle(order)
-    for s in range(4):
+    for s in range(7):
         img = background(1080, 1920, rng); y = 300
-        for i, text in enumerate(order[s * 5:s * 5 + 5]):
+        texts = order[s * 5:s * 5 + 5] if s < 4 else ENGLISH[(s - 4) * 5:(s - 3) * 5]
+        for i, text in enumerate(texts):
             font = ImageFont.truetype(FONTS[(s * 5 + i) % len(FONTS)], int(rng.integers(44, 76)))
             l, t, r, b = font.getbbox(text)
             if r - l > 1000: font = ImageFont.truetype(font.path, int(font.size * 1000 / (r - l))); l, t, r, b = font.getbbox(text)
             x = (1080 - (r - l)) // 2
             if (s + i) % 2: ImageDraw.Draw(img).rectangle((x - 16, y - 10, x + r - l + 16, y + b - t + 14), fill=(250, 250, 250))
             draw(img, (x - l, y - t), text, font, 1 if (s + i) % 2 else 2 + i % 2)
-            rows.append(f"screen{s}.jpg\t{text}"); y += int(rng.integers(220, 300))
+            rows.append(f"screen{s}.jpg\t{text}\t{'cyr' if s < 4 else 'en'}"); y += int(rng.integers(220, 300))
         img.save(out / f"screen{s}.jpg", quality=88)
     (out / "selftest.tsv").write_text("\n".join(rows) + "\n", encoding="utf-8")
 

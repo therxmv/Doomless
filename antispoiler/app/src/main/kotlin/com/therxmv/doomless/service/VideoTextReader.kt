@@ -61,7 +61,7 @@ class VideoTextReader(private val service: AccessibilityService, log: (String) -
               r.text, again.lines.values.joinToString("\n") { it.text }, again.replace(r),
               inVideo.sumOf { l -> l.text.count(Char::isLetter) } >= 6,
               "capture=${captured - start} shrink=${shrunk - captured} read=${latin - shrunk} " +
-                "cyrillic=${now() - latin}ms (crop ${again.cropMs}, model ${again.modelMs}) ${again.lines.size}/${again.tried} lines",
+                "cyrillic=${now() - latin}ms (crop ${again.cropMs}, model ${again.modelMs}) ${again.lines.size}/${again.tried} lines [${again.notes}]",
             )
           })
         }

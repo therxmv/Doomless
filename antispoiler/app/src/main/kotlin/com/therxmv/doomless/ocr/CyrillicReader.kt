@@ -18,7 +18,12 @@ import java.nio.channels.FileChannel
  * (Russian, Ukrainian, Belarusian; see ocr/eslav.py). ML Kit still finds the lines: this only reads them again.
  * Not thread-safe: the caller's single thread (the video text reader's) does all the work.
  */
-class CyrillicReader(private val context: Context, private val log: (String) -> Unit, private val threads: Int = THREADS) {
+class CyrillicReader(
+  private val context: Context,
+  private val log: (String) -> Unit,
+  private val threads: Int = THREADS,
+  private val modelAsset: String = MODEL,
+) {
   private class Model(val session: OrtSession, val alphabet: List<String>)
 
   private var model: Model? = null
@@ -33,7 +38,7 @@ class CyrillicReader(private val context: Context, private val log: (String) -> 
       val start = SystemClock.uptimeMillis()
       val assets = context.assets
       val alphabet = assets.open("ocr/eslav_dict.txt").bufferedReader().readLines().filter { it.isNotEmpty() }
-      val bytes = assets.openFd("ocr/eslav_rec.onnx").use { fd ->
+      val bytes = assets.openFd(modelAsset).use { fd ->
         fd.createInputStream().channel.use { it.map(FileChannel.MapMode.READ_ONLY, fd.startOffset, fd.declaredLength) }
       }
       val session = OrtSession.SessionOptions().use { o ->
@@ -50,7 +55,7 @@ class CyrillicReader(private val context: Context, private val log: (String) -> 
   fun close() { model?.session?.close(); model = null }
 
   /** [lines] read again as Cyrillic, out of [tried] that looked like misread Cyrillic; time spent cutting lines out and in the model. */
-  class Reread(val lines: Map<Text.Line, Ocr.Read>, val tried: Int, val cropMs: Long, val modelMs: Long) {
+  class Reread(val lines: Map<Text.Line, Ocr.Read>, val tried: Int, val cropMs: Long, val modelMs: Long, val notes: String = "") {
     /** ML Kit's text with the lines read again replaced. */
     fun replace(r: Text): String = r.textBlocks.joinToString("\n") { b -> b.lines.joinToString("\n") { l -> lines[l]?.text ?: l.text } }
   }
@@ -71,7 +76,9 @@ class CyrillicReader(private val context: Context, private val log: (String) -> 
       )
       read(full, box)?.let { read[line] = it }
     }
-    return Reread(read, tried.size, cropMs, modelMs)
+    // For the debug log: ML Kit's confidence for each line tried, and whether it turned out to be Cyrillic.
+    val notes = tried.joinToString(" ") { l -> String.format(java.util.Locale.ROOT, "%.2f%s%s", l.confidence, l.recognizedLanguage, if (l in read) "+" else "-") }
+    return Reread(read, tried.size, cropMs, modelMs, notes)
   }
 
   /**
@@ -116,6 +123,7 @@ class CyrillicReader(private val context: Context, private val log: (String) -> 
      * ORT's XNNPACK was no faster.
      */
     private const val THREADS = 2
+    private const val MODEL = "ocr/eslav_rec.onnx"
     /** Each line takes tens of milliseconds on the slower cores. */
     const val MAX_LINES = 6
     /** Below this the line is too small to read; ML Kit's tiny boxes are mostly icons and counters. */
