@@ -36,6 +36,12 @@ class TopicMatcherTest {
     hit("#ironman"); hit("Spider-Man returns"); hit("SPIDERMAN"); hit("X-Men cameo")
   }
 
+  @Test fun doomsdayInCyrillic() {
+    listOf("Спойлери до Думсдею", "ДУМСДЕЙ вже скоро", "Когда выйдет Думсдэй?").forEach { hit(it, relaxed) }
+    hit("Думсдій скоро", relaxed, Source.VIDEO) // one letter misread in a video
+    listOf("Моя думка про це", "думав сьогодні", "Дума збереться в понеділок", "Думсін салон").forEach { miss(it, relaxed); miss(it, relaxed, Source.VIDEO) }
+  }
+
   @Test fun cyrillicForms() {
     listOf("Дивився нових Месників", "про месників", "Мстителей показали", "фанат Марвелу", "кіно від Марвела").forEach { hit(it, relaxed) }
     hit("Доктор Дум зняв маску"); hit("з Доктором Думом"); hit("Тоні Старка повернули"); hit("Людина-павук")

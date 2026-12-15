@@ -29,11 +29,16 @@ All Gradle commands run from `antispoiler/` (JDK 17+, Android SDK platform 36):
 - **`service/Cover` / `Dust`**: the overlay window (live `setBackgroundBlurRadius` blur, or plain black) and the "Show anyway" AGSL dust effect, which needs a still blurred capture because live blur can't have holes.
 - **`match/`**: `Topic` (built-in Marvel preset in `Presets` plus user topics) with `obvious` terms (all strictness levels), `broad` terms (Strict and up) and `pairs` (common first names that count only two at a time). `TextNormalizer` handles fancy fonts, Cyrillic, hashtags; `TopicMatcher` also tolerates single-letter OCR mistakes for `Source.VIDEO`. The preset is always taken from code, never from stored settings, so updates improve the word list.
 - **`smart/`**: optional MiniLM spoiler classifier via ONNX Runtime. `UnigramTokenizer` is a Kotlin port of the HF tokenizer and must match it exactly (fixture `src/test/resources/tokens.jsonl`). The model is stored uncompressed (`noCompress += "onnx"`) and memory-mapped from the APK. It runs only after the word list lets text through, so it can hide more but never show a video.
+- **`ocr/`**: reads Cyrillic text in videos. ML Kit (Latin only) still finds the lines; `Ocr.mayBeCyrillic` picks the ones it probably misread, and `CyrillicReader` cuts them out of the full-resolution capture and reads them again with PaddleOCR's eslav recognizer (ONNX, `assets/ocr`), on the `VideoTextReader` thread. `Ocr` (input packing, CTC decoding, look-alike letters) is pure and unit-tested against Python output (`src/test/resources/ctc.jsonl`). Its result only adds text to the word list, and replaces the misread lines for the Smart check.
 - **`settings/SettingsStore`**: one `StateFlow<Settings>` in SharedPreferences (JSON) shared by the Compose UI and the service in the same process. Stores only settings and counters, never captions or video text.
 
 ## classifier/
 
 Python 3.12 (torch, transformers, tokenizers, onnxruntime, numpy) pipeline for the Smart check model, run from that folder: `make_data.py` → `extra_data.py` → `train_minilm.py` → `shrink.py` → `check_final.py` → `export_app.py` (copies the model into `app/src/main/assets/smart` and regenerates test fixtures and `selftest.tsv`). `test_fresh.tsv`, `test_written.tsv` and `test_names.tsv` are hand-written held-out sets: never train on them. `test_real.tsv` holds real people's captions and is git-ignored; never commit it. Training texts and tests must contain no real Doomsday spoilers (only invented plots or older films).
+
+## ocr/
+
+`eslav.py` downloads PaddleOCR's `eslav_PP-OCRv5_mobile_rec` at a pinned revision, converts it with paddle2onnx, stops unless the ONNX model gives Paddle's output on rendered Cyrillic lines, and writes the model, its alphabet, the CTC fixture and the debug self-test pictures into the app (Python 3.12: paddlepaddle, paddle2onnx, onnxruntime, huggingface_hub, pillow, numpy, pyyaml). Debug builds include `OcrSelfTestActivity`, which reads those pictures the way the service does (`adb shell am start -n com.therxmv.doomless/.OcrSelfTestActivity`, log tag `OcrSelfTest`).
 
 ## FINDINGS.md
 

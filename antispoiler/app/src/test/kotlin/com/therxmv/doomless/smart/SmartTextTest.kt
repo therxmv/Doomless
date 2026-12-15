@@ -21,6 +21,12 @@ class SmartTextTest {
     assertEquals("when Im having agreat day but rememnber that a year ago lwas", SmartText.video("when Im having\nagreat day but\nrememnber that a\nyear ago lwas\n74.1K"))
   }
 
+  @Test fun keepsLinesTheCyrillicReaderRead() {
+    assertEquals("Спойлери до Думсдею тут", SmartText.video("Reels Friends\nСпойлери до Думсдею тут\n12K"))
+    assertEquals("Marvel фанати, це для вас", SmartText.video("Marvel фанати, це для вас"))
+    assertNull(SmartText.video("Спoйлери дo Думсдeю тут")) // Latin o and e inside Cyrillic words
+  }
+
   @Test fun ignoresTextTooShortToJudge() {
     assertNull(SmartText.video("LOUIS VUITTON\n2,408")); assertNull(SmartText.caption("Always! 🥹 …")); assertNull(SmartText.caption("#fyp #reels #marvel nice"))
     assertEquals("Ванду ховають під горою", SmartText.caption("Ванду ховають під горою …"))

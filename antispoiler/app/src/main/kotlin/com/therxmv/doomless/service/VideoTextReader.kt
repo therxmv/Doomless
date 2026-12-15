@@ -2,29 +2,35 @@ package com.therxmv.doomless.service
 
 import android.accessibilityservice.AccessibilityService
 import android.graphics.Bitmap
-import android.graphics.Paint
-import android.graphics.Picture
 import android.graphics.Rect
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import com.therxmv.doomless.ocr.CyrillicReader
+import com.therxmv.doomless.ocr.gpuScaled
 import java.util.concurrent.Executors
 
-class VideoText(val text: String, val readable: Boolean, val timing: String)
+/**
+ * [text] is what ML Kit read, and [cyrillic] the lines it misread that the Cyrillic reader could read again.
+ * [forModel] is [text] with those lines replaced, for the Smart check.
+ */
+class VideoText(val text: String, val cyrillic: String, val forModel: String, val readable: Boolean, val timing: String)
 
-/** Captures the feed app's window, without our cover in it, and reads Latin text on the device. */
-class VideoTextReader(private val service: AccessibilityService) {
+/** Captures the feed app's window, without our cover in it, and reads its text on the device: Latin, then Cyrillic. */
+class VideoTextReader(private val service: AccessibilityService, log: (String) -> Unit) {
   // Its own thread, so the cover keeps following the Reel while a capture is processed.
   private val executor = Executors.newSingleThreadExecutor()
   private val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+  private val cyrillic = CyrillicReader(service, log)
 
   /** The first recognition loads the model, and the first blurred picture is slow too, so do both before it matters. */
   fun warmUp() {
     recognizer.process(InputImage.fromBitmap(Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888), 0))
     executor.execute { blur(scaled(Bitmap.createBitmap(1080, 2400, Bitmap.Config.ARGB_8888), Rect(0, 0, 1080, 2400), 67, 150)) }
+    executor.execute { cyrillic.load() }
   }
 
-  fun close() { recognizer.close(); executor.shutdown() }
+  fun close() { recognizer.close(); executor.execute { cyrillic.close() }; executor.shutdown() }
 
   /** [done] is called on this reader's own thread. */
   fun read(windowId: Int, page: Rect, crop: Crop, now: () -> Long, done: (VideoText?) -> Unit) {
@@ -34,19 +40,29 @@ class VideoTextReader(private val service: AccessibilityService) {
 
       override fun onSuccess(shot: AccessibilityService.ScreenshotResult) {
         val captured = now()
-        val small = runCatching { shot.hardwareBuffer.use { b -> Bitmap.wrapHardwareBuffer(b, shot.colorSpace)?.let { shrink(it, page, crop) } } }
-          .getOrNull() ?: return done(null)
+        // The full picture stays open until the Cyrillic lines are cut out of it.
+        val buffer = shot.hardwareBuffer
+        val full = runCatching { Bitmap.wrapHardwareBuffer(buffer, shot.colorSpace) }.getOrNull()
+        val area = full?.let { area(it, page, crop) }
+        val small = area?.let { runCatching { scaled(full, it, (it.width() * scale(it)).toInt(), (it.height() * scale(it)).toInt()) }.getOrNull() }
+        if (full == null || area == null || small == null) { buffer.close(); return done(null) }
         val shrunk = now()
         recognizer.process(InputImage.fromBitmap(small, 0)).addOnCompleteListener(executor) { task ->
-          val result = if (task.isSuccessful) task.result else null
-          done(result?.let { r ->
-            // The header ("Reels / Friends", "For You") and the counters on the right are always readable, so they prove nothing.
-            val inVideo = r.textBlocks.flatMap { it.lines }.filter { line ->
-              val box = line.boundingBox ?: return@filter false
-              box.centerY() > small.height * crop.header && box.left < small.width * 0.85f
-            }
-            VideoText(r.text, inVideo.sumOf { l -> l.text.count(Char::isLetter) } >= 6,
-              "capture=${captured - start} shrink=${shrunk - captured} read=${now() - shrunk}")
+          val latin = now()
+          val r = if (task.isSuccessful) task.result else null
+          // The header ("Reels / Friends", "For You") and the counters on the right are always readable, so they prove nothing.
+          val inVideo = r?.textBlocks.orEmpty().flatMap { it.lines }.filter { line ->
+            val box = line.boundingBox ?: return@filter false
+            box.centerY() > small.height * crop.header && box.left < small.width * 0.85f
+          }
+          val again = try { cyrillic.reread(inVideo, full, area, scale(area)) } finally { buffer.close() }
+          done(r?.let {
+            VideoText(
+              r.text, again.lines.values.joinToString("\n") { it.text }, again.replace(r),
+              inVideo.sumOf { l -> l.text.count(Char::isLetter) } >= 6,
+              "capture=${captured - start} shrink=${shrunk - captured} read=${latin - shrunk} " +
+                "cyrillic=${now() - latin}ms ${again.lines.size}/${again.tried} lines",
+            )
           })
         }
       }
@@ -89,25 +105,22 @@ class VideoTextReader(private val service: AccessibilityService) {
     b.setPixels(from, 0, w, 0, 0, w, h)
   }
 
-  private fun shrink(full: Bitmap, page: Rect, crop: Crop): Bitmap? {
-    // Leave out the status bar, the app's tabs and the caption. Android runs this service on the slower CPU cores,
-    // and each extra line of text costs time. Keep the full width: memes often fill it edge to edge.
+  /**
+   * Leaves out the status bar, the app's tabs and the caption. Android runs this service on the slower CPU cores,
+   * and each extra line of text costs time. Keeps the full width: memes often fill it edge to edge.
+   */
+  private fun area(full: Bitmap, page: Rect, crop: Crop): Rect? {
     val area = Rect(
       page.left, page.top + (page.height() * crop.top).toInt(),
       page.right, page.bottom - (page.height() * crop.bottom).toInt(),
     )
-    if (!area.intersect(0, 0, full.width, full.height)) return null
-    val scale = minOf(1f, TARGET_WIDTH / area.width())
-    return scaled(full, area, (area.width() * scale).toInt(), (area.height() * scale).toInt())
+    return area.takeIf { it.intersect(0, 0, full.width, full.height) }
   }
 
-  private fun scaled(full: Bitmap, area: Rect, w: Int, h: Int): Bitmap {
-    // Let the GPU scale it, then copy only the small result into normal memory.
-    val picture = Picture()
-    picture.beginRecording(w, h).drawBitmap(full, area, Rect(0, 0, w, h), Paint(Paint.FILTER_BITMAP_FLAG))
-    picture.endRecording()
-    return Bitmap.createBitmap(picture, w, h, Bitmap.Config.HARDWARE).copy(Bitmap.Config.ARGB_8888, true)
-  }
+  /** ML Kit reads a copy at most [TARGET_WIDTH] wide. */
+  private fun scale(area: Rect) = minOf(1f, TARGET_WIDTH / area.width())
+
+  private fun scaled(full: Bitmap, area: Rect, w: Int, h: Int) = gpuScaled(full, area, w, h, mutable = true)
 
   private companion object {
     const val TARGET_WIDTH = 560f

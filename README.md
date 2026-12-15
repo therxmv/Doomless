@@ -43,7 +43,7 @@ The [install guide](INSTALL.md) has more detail, also in Ukrainian.
 | | |
 |---|---|
 | **Relaxed** | Checks only captions and hashtags. Reels aren't covered while they are checked. |
-| **Strict** (default) | Covers every Reel for a moment. Also looks for characters and actors, and reads English text in the video. |
+| **Strict** (default) | Covers every Reel for a moment. Also looks for characters and actors, and reads English and Cyrillic text in the video. |
 | **Super strict** | Like Strict, but checks again about once a second and keeps Reels without readable text hidden. Uses more battery. |
 | **Cover** | Blur, or plain black if even colours and shapes are too much. |
 | **Smart check** (beta, off by default) | A small language model that also hides Reels that sound like a spoiler without naming Marvel. Hides some harmless ones too. |
@@ -52,7 +52,8 @@ The [install guide](INSTALL.md) has more detail, also in Ukrainian.
 ## What it can't catch
 
 - Spoilers that are only spoken or shown, without text.
-- Cyrillic text inside the video. Cyrillic captions and hashtags are checked.
+- Text inside the video in scripts other than Latin and Cyrillic. Captions are checked in any script the word list knows.
+- Cyrillic text in the video that ML Kit doesn't find as a line at all (2 of 20 test lines, both on busy backgrounds).
 - Stylised or very short-lived lettering that the text reader gets wrong.
 - The part of a long caption hidden behind "…".
 - Comments, Stories, Instagram's main feed, and apps other than Instagram and TikTok.
@@ -88,6 +89,7 @@ flowchart LR
 - **Cover.** An accessibility overlay learns about a touch within 1–5 ms and is drawn ahead of the incoming Reel. The blur is Android's own, live.
 - **Finding videos.** Views are looked up by ID, which takes about 5 ms. Walking Instagram's whole screen takes up to half a second. TikTok exposes only a few readable IDs (page, caption, author, tag); its sound name is read on a separate thread.
 - **Reading the video.** Android can capture Instagram's or TikTok's window without the cover on top. ML Kit then reads the text on the phone.
+  ML Kit only knows Latin letters, so the lines it misreads are read again with PaddleOCR's Cyrillic recognizer (8 MB, ONNX Runtime).
 - **Word list.** Names in English and Cyrillic with their grammatical endings, hashtags, fancy fonts and small reading mistakes.
   Common first names count only in pairs: "Steve" alone is fine, "Steve" with "Peggy" isn't.
 - **Smart check.** A multilingual MiniLM fine-tuned on made-up spoilers and harmless posts, cut to English and Cyrillic and 46 MB, run with ONNX Runtime.
@@ -120,6 +122,7 @@ For a signed release build, put `storeFile`, `alias` and `password` in `antispoi
 |---|---|
 | [antispoiler](antispoiler) | The Android app, in Kotlin. Antispoiler was its first name; the application ID is now com.therxmv.doomless. |
 | [classifier](classifier) | Training data and scripts for Smart check |
+| [ocr](ocr) | Converts and checks the Cyrillic text recognizer |
 | [logo](logo) | Logo files and the [logo guide](logo/doomless/GUIDE.md) |
 
 The training texts and tests contain no real Doomsday spoilers: their plots are invented or come from older films.
@@ -128,7 +131,8 @@ The training texts and tests contain no real Doomsday spoilers: their plots are 
 
 Code: [MIT](LICENSE). The Smart check model is based on
 [paraphrase-multilingual-MiniLM-L12-v2](https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2)
-and stays under [Apache 2.0](antispoiler/app/src/main/assets/smart/LICENSE.txt).
+and stays under [Apache 2.0](antispoiler/app/src/main/assets/smart/LICENSE.txt). The Cyrillic text recognizer is PaddleOCR's
+[eslav_PP-OCRv5_mobile_rec](https://huggingface.co/PaddlePaddle/eslav_PP-OCRv5_mobile_rec), converted to ONNX, under [Apache 2.0](antispoiler/app/src/main/assets/ocr/LICENSE.txt).
 Videos in the demos belong to their authors.
 
 A fan project, not affiliated with Marvel, Disney, Instagram, Meta, TikTok or ByteDance.

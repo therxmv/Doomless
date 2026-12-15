@@ -8,7 +8,7 @@ object SmartText {
 
   fun caption(raw: String): String? = raw.trimEnd('…', '.', ' ', '\n').takeIf(::enoughWords)
 
-  /** The text reader only knows Latin letters and turns Cyrillic text into nonsense. */
+  /** The Latin text reader turns Cyrillic into nonsense; lines read again as Cyrillic (see ocr/Ocr.kt) are kept. */
   fun video(raw: String): String? {
     val lines = raw.lines().filter { line ->
       val words = WORD.findAll(line).map { it.value }.filter { w -> w.count(Char::isLetter) >= 2 }.toList()
@@ -22,8 +22,15 @@ object SmartText {
 
   private fun enoughWords(s: String) = WORD.findAll(TAG.replace(s, " ")).count { w -> w.value.count(Char::isLetter) >= 2 } >= 3
 
-  /** "OTABIXaeWb": a capital after a small letter, a digit inside, or an accent English doesn't use. */
-  private fun garbled(w: String) = w.zipWithNext().any { (a, b) -> a.isLowerCase() && b.isUpperCase() } ||
-    w.zipWithNext().any { (a, b) -> a.isDigit() && b.isUpperCase() || a.isLowerCase() && b.isDigit() } ||
-    w.any { it.isLetter() && it.lowercaseChar() !in 'a'..'z' }
+  /**
+   * "OTABIXaeWb": a capital after a small letter, a digit inside, or a letter that is neither English nor
+   * Cyrillic, or both scripts in one word. A word in Cyrillic only came from the Cyrillic reader.
+   */
+  fun garbled(w: String): Boolean {
+    val cyrillic = w.count { Character.UnicodeScript.of(it.code) == Character.UnicodeScript.CYRILLIC }
+    return w.zipWithNext().any { (a, b) -> a.isLowerCase() && b.isUpperCase() } ||
+      w.zipWithNext().any { (a, b) -> a.isDigit() && b.isUpperCase() || a.isLowerCase() && b.isDigit() } ||
+      w.any { it.isLetter() && it.lowercaseChar() !in 'a'..'z' && Character.UnicodeScript.of(it.code) != Character.UnicodeScript.CYRILLIC } ||
+      cyrillic > 0 && cyrillic < w.count(Char::isLetter)
+  }
 }

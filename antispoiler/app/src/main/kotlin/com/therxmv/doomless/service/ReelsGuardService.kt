@@ -89,7 +89,7 @@ class ReelsGuardService : AccessibilityService() {
     if (store.mutedByApp) mute(false)
     setCacheEnabled(false) // positions change every frame
     cover = Cover(this, onTouch = { tracker.post(::onTouch) }, onReveal = { tracker.post(::reveal) })
-    reader = VideoTextReader(this)
+    reader = VideoTextReader(this) { message -> log { message } }
     reader.warmUp()
     smart = SmartCheck(this) { message -> log { message } }
     scope = CoroutineScope(SupervisorJob() + tracker.asCoroutineDispatcher())
@@ -295,9 +295,11 @@ class ReelsGuardService : AccessibilityService() {
       if (result == null) state.videoFailed()
       else {
         log { "video ${result.timing} readable=${result.readable} +${SystemClock.uptimeMillis() - touchAt} text=${result.text.replace('\n', '|').take(160)}" }
+        if (result.cyrillic.isNotEmpty()) log { "video cyrillic=${result.cyrillic.replace('\n', '|').take(160)}" }
         state.videoRead(result.readable)
-        matcher.find(result.text, Source.VIDEO)?.let(state::flag)
-        checkSmart(state, SmartText.video(result.text))
+        // Both readings go to the word list: the Cyrillic one only adds text, so it can only hide more.
+        matcher.find(result.text + "\n" + result.cyrillic, Source.VIDEO)?.let(state::flag)
+        checkSmart(state, SmartText.video(result.forModel))
       }
       if (watching) pollNow()
     } }

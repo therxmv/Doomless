@@ -166,3 +166,32 @@ OCR speed, cover following the page, real finger swipes, very fast flings, other
   Users uninstall the old app, install this one and turn on protection again.
 - Only names moved: no logic, timing or capture code changed. The antispoiler/ folder and the Antispoiler log tag are unchanged.
 - Not tested: on a phone (installing next to the old app, turning on Accessibility, Instagram and TikTok).
+
+# Cyrillic text in videos (2026-12-15, unreleased)
+
+- New languages (Spanish, German and so on) were left out on purpose: English and Cyrillic cover the feeds seen so far, and the one
+  measured gap was Cyrillic text inside videos.
+- Recognizer: PaddleOCR's eslav_PP-OCRv5_mobile_rec (Apache 2.0; Russian, Ukrainian, Belarusian, plus Latin and digits), Hugging Face
+  revision 7553801, converted with paddle2onnx 2.1.0 (paddlepaddle 3.3.1, opset 14). ocr/eslav.py does it all again.
+- ONNX against Paddle, same input, 80 rendered lines (20 texts, 4 styles, 12 macOS fonts): largest probability difference 1.0e-4,
+  no text differs. Against the true text: 62/80 lines exact, 1.9% of characters wrong (mostly і read as и, ' and Є dropped, І read as 1).
+- Paddle's detector wasn't ported. ML Kit's Latin reader still finds Cyrillic lines; it just reads them as nonsense.
+  The lines it probably misread (a garbled word, or capitals only) are cut out of the full-size capture and read again, at most 6 per capture.
+  A result counts only if most of its letters are Cyrillic and the mean letter probability is at least 0.6.
+- The word list gets both readings, so the Cyrillic one can only hide more. The Smart check gets ML Kit's text with those lines replaced.
+- Emulator (arm64, Android SDK 36), 4 phone-sized pictures with 20 lines, run through the same code by OcrSelfTestActivity:
+  ML Kit found 18 lines and missed 2, both on a busy background. All 18 were picked for a second read, and all 18 came back as Cyrillic.
+  With margins of 1/6 of the line height, 12 were exact and some first letters were cut off ("Мой" -> "ой"). With 0.6 of the height
+  at the sides, 15 were exact and 5 characters were wrong in the other 3.
+  Word list on the same pictures: the Latin reading alone matched 1 of 3 Marvel pictures, and with the Cyrillic reading 3 of 3.
+  The harmless picture matched nothing.
+- "Думсдей" (with endings, and "Думсдэй") is now in the word list. Before, even a correct reading of the 0.5 Reel would have matched nothing.
+- Minified release with the self-tests copied in: both models load (Cyrillic 2.1 s, Smart 1.3 s on the emulator) and give the same
+  results as the debug build. Smart check: 152 texts, none flipped, no score differs at four decimals.
+- APK 99.28 MB (1.0) -> 107.19 MB: +7.9 MB, the model in fp32, stored uncompressed. Not quantized.
+- Timing on the emulator isn't usable: the second read of 3-5 lines took 150-190 ms in the quietest run and up to 3.4 s when the
+  Mac was busy (ML Kit slowed down just as much).
+- Not tested: no phone was connected. So nothing was run in the service itself (screenshots as hardware buffers, the buffer kept open
+  until the lines are cut out), or on Instagram or TikTok. Decision time, memory and battery against 0.8 (0.47 s median, 286 MB)
+  weren't measured either, and no real Reel with Cyrillic text was tried. Also untested: misread Cyrillic that looks like ordinary lowercase
+  Latin (it isn't picked), the cost of reading English lines in capitals twice, and rotated or curved text.

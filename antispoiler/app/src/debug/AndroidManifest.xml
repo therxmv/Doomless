@@ -4,5 +4,7 @@
         <!-- Test builds only: adb shell am start -n com.therxmv.doomless/.SelfTestActivity -->
         <activity android:name=".SelfTestActivity" android:exported="true" />
         <activity android:name=".DustPreviewActivity" android:exported="true" />
+        <!-- adb shell am start -n com.therxmv.doomless/.OcrSelfTestActivity -->
+        <activity android:name=".OcrSelfTestActivity" android:exported="true" />
     </application>
 </manifest>
