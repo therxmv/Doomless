@@ -50,7 +50,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.antispoiler.app.R
 import com.antispoiler.app.match.Strictness
 import com.antispoiler.app.match.Topic
-import com.antispoiler.app.service.INSTAGRAM
+import com.antispoiler.app.service.Feed
 import com.antispoiler.app.service.ReelsGuardService
 import com.antispoiler.app.settings.CoverStyle
 import com.antispoiler.app.settings.Settings
@@ -265,7 +265,7 @@ private fun TopicDialog(topic: Topic, onDismiss: () -> Unit, onDelete: () -> Uni
   )
 }
 
-private fun isInstalled(context: Context) = runCatching { context.packageManager.getPackageInfo(INSTAGRAM, 0) }.isSuccess
+private fun isInstalled(context: Context) = Feed.all.any { f -> runCatching { context.packageManager.getPackageInfo(f.app, 0) }.isSuccess }
 
 private fun isServiceOn(context: Context): Boolean {
   val mine = ComponentName(context, ReelsGuardService::class.java)

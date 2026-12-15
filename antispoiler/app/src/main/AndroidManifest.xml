@@ -5,8 +5,11 @@
     <!-- ML Kit asks for internet to send usage statistics. Text recognition works without it. -->
     <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
 
-    <!-- Lets the status card see whether Instagram is installed. -->
-    <queries><package android:name="com.instagram.android" /></queries>
+    <!-- Lets the status card see whether Instagram or TikTok is installed. -->
+    <queries>
+        <package android:name="com.instagram.android" />
+        <package android:name="com.zhiliaoapp.musically" />
+    </queries>
 
     <application
         android:allowBackup="false"

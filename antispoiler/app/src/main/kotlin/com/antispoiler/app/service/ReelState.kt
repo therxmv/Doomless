@@ -20,8 +20,8 @@ class ReelState(val firstSeenAt: Long) {
     private set
   private var videoReadable = false
   private var followedUp = false
-  private var smartWaiting = 0
-  private var smartSince = 0L
+  private var checksWaiting = 0
+  private var checksSince = 0L
 
   fun flag(m: Match) {
     if (verdict == Verdict.REVEALED || verdict == Verdict.SPOILER) return
@@ -29,8 +29,8 @@ class ReelState(val firstSeenAt: Long) {
     verdict = Verdict.SPOILER
   }
 
-  fun smartStarted(now: Long) { if (smartWaiting++ == 0) smartSince = now }
-  fun smartDone() { smartWaiting-- }
+  fun checkStarted(now: Long) { if (checksWaiting++ == 0) checksSince = now }
+  fun checkDone() { checksWaiting-- }
 
   fun reveal() { verdict = Verdict.REVEALED }
 
@@ -48,7 +48,7 @@ class ReelState(val firstSeenAt: Long) {
   fun decide(strictness: Strictness, now: Long) {
     if (verdict != Verdict.PENDING && verdict != Verdict.UNREADABLE) return
     if (!captionDone(now)) return
-    if (smartWaiting > 0 && now - smartSince < SMART_WAIT_MS) return
+    if (checksWaiting > 0 && now - checksSince < CHECK_WAIT_MS) return
     when (strictness) {
       Strictness.RELAXED -> verdict = Verdict.CLEAR
       Strictness.STRICT -> if (videoDone || videoGaveUp) verdict = Verdict.CLEAR
@@ -88,8 +88,8 @@ class ReelState(val firstSeenAt: Long) {
     const val CAPTION_WAIT_MS = 250L
     /** Android refuses window captures less than 333 ms apart. */
     const val MIN_CAPTURE_GAP_MS = 345L
-    /** The model normally answers much sooner. A Reel must not stay hidden because it got stuck. */
-    const val SMART_WAIT_MS = 1500L
+    /** Slower checks (the model, all text on a page) normally answer much sooner. A Reel must not stay hidden because one got stuck. */
+    const val CHECK_WAIT_MS = 1500L
     const val RECHECK_MS = 1000L
     const val FOLLOW_UP_MS = 700L
     const val MAX_VIDEO_FAILURES = 3

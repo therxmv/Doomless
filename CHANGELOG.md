@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8 (2026-12-15)
+- TikTok support: the For You and Following feeds are covered and checked like Instagram Reels.
+- Shown TikTok videos stay covered a bit longer than Reels: about 0.7 s after they stop, against 0.55 s.
+
 ## 0.7.1 (2026-12-15)
 - Small wording changes. Nothing else changed.
 

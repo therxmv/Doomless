@@ -144,3 +144,17 @@ OCR speed, cover following the page, real finger swipes, very fast flings, other
 - The Smart check hid a Ukrainian sweets advert during this test: a false alarm.
 - A Reel about a Doomsday fan site, with the film's logo on a laptop screen, was shown in Super strict with Smart check on, even after swiping away
   and back. The text reader probably got the stylised, half cut-off lettering wrong. Not investigated yet.
+
+# TikTok in 0.8 (2026-12-15)
+
+- TikTok 48.1.4 (com.zhiliaoapp.musically). Readable view IDs: page `view_rootview` (child of the feed's androidx ViewPager),
+  caption `desc`, author `title`, tag `feed_multi_tag_layout`. Most other IDs are obfuscated (`psc` for the sound) and will change.
+- A shortened caption ends with "…⁠more ⁠|⁠ See translation" (word joiners, U+2060). tiktokClean() removes it.
+- Reading all text of a page (121 views) takes 0.3-0.7 s, so it runs on its own thread and only adds the sound's name;
+  the verdict doesn't wait for it unless there is no caption.
+- Screenshots are cut 13% at the top ("Community Following For You") and 21% at the bottom (caption block).
+- Phone, Strict: 25 of 25 swipes recognised, 6 hidden by keywords; shown videos decided a median 0.69 s after stopping (Instagram 0.55 s).
+  Fast swipes recorded at 15 fps: no unchecked video was visible in 120 frames. Photo posts and an ad were covered too.
+- Smart check does badly on TikTok: about 1 in 5 videos without a keyword was hidden (news in Russian and Ukrainian, Arabic, an AI announcement,
+  a Lord of the Rings teaser). On Instagram it was 3 in 53.
+- Not tested: TikTok's comments, LIVE previews, Following tab, other TikTok versions, com.ss.android.ugc.trill.

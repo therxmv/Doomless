@@ -44,11 +44,11 @@ class ReelStateTest {
     r.flag(m); assertTrue(r.isCovered(STRICT))
   }
   @Test fun staysCoveredWhileTheModelIsThinkingButNotForever() {
-    val r = reel(); r.caption = "x"; r.smartStarted(0); r.videoRead(true); r.smartStarted(400)
+    val r = reel(); r.caption = "x"; r.checkStarted(0); r.videoRead(true); r.checkStarted(400)
     r.decide(STRICT, 500); assertTrue(r.isCovered(STRICT))
-    r.smartDone(); r.decide(STRICT, 510); assertTrue(r.isCovered(STRICT))
-    r.smartDone(); r.decide(STRICT, 520); assertFalse(r.isCovered(STRICT))
-    val stuck = reel(); stuck.caption = "x"; stuck.videoRead(true); stuck.smartStarted(0)
+    r.checkDone(); r.decide(STRICT, 510); assertTrue(r.isCovered(STRICT))
+    r.checkDone(); r.decide(STRICT, 520); assertFalse(r.isCovered(STRICT))
+    val stuck = reel(); stuck.caption = "x"; stuck.videoRead(true); stuck.checkStarted(0)
     stuck.decide(STRICT, 1499); assertTrue(stuck.isCovered(STRICT)); stuck.decide(STRICT, 1500); assertFalse(stuck.isCovered(STRICT))
   }
   @Test fun revealSticks() {

@@ -29,9 +29,10 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.android.asCoroutineDispatcher
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import java.util.concurrent.Executors
 
 /**
- * Watches Instagram Reels and covers possible spoilers.
+ * Watches Instagram Reels and TikTok and covers possible spoilers.
  *
  * A finger landing anywhere starts a fast polling burst, because scroll events arrive only after about half
  * the swipe is over. Each poll finds the Reels on screen with their exact position, so the cover slides in
@@ -54,6 +55,8 @@ class ReelsGuardService : AccessibilityService() {
   private lateinit var cover: Cover
   private lateinit var reader: VideoTextReader
   private lateinit var smart: SmartCheck
+  // Reading a whole page takes 0.3-0.6 s in TikTok. On the tracker thread the cover would stop following meanwhile.
+  private val pageReader = Executors.newSingleThreadExecutor()
   private lateinit var scope: CoroutineScope
   private lateinit var audio: AudioManager
   private var debug = false
@@ -67,9 +70,10 @@ class ReelsGuardService : AccessibilityService() {
   private var burstUntil = 0L
   private var touchAt = 0L
   private var lastPollAt = 0L
-  private var lastInstagramAt = 0L
+  private var lastFeedAt = 0L
+  private var feed: Feed = Feed.Instagram
   private var pageHeight = 0
-  private var instagramWindow = -1
+  private var feedWindow = -1
   private var captureBusy = false
   private var captureStartedAt = 0L
   private var swipesWithoutReel = 0
@@ -99,15 +103,15 @@ class ReelsGuardService : AccessibilityService() {
         if (changed) tracked.clear() // judge the current Reel again under the new rules
         if (!s.active) stopWatching()
         // A paused video sends no events, so don't wait for one.
-        else if (!watching && rootInActiveWindow?.packageName == INSTAGRAM) { startWatching(); pollNow() }
+        else if (!watching && Feed.of(rootInActiveWindow?.packageName) != null) { startWatching(); pollNow() }
       }
     }
   }
 
-  // Only Instagram's events arrive here; see res/xml/reels_guard.xml.
+  // Only the feeds' apps send events here; see res/xml/reels_guard.xml.
   override fun onAccessibilityEvent(event: AccessibilityEvent) {
     val scrolled = event.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED
-    // Reels are the only full-screen pager in Instagram that moves vertically.
+    // In both apps the feed is the only full-screen pager that moves vertically.
     val reelSwipe = scrolled && event.scrollDeltaY != 0 && event.className?.contains("ViewPager") == true
     tracker.post {
       if (!settings.active) return@post
@@ -131,7 +135,7 @@ class ReelsGuardService : AccessibilityService() {
 
   private fun startWatching() {
     watching = true
-    lastInstagramAt = SystemClock.uptimeMillis()
+    lastFeedAt = SystemClock.uptimeMillis()
     main.post { cover.attach() }
   }
 
@@ -148,14 +152,17 @@ class ReelsGuardService : AccessibilityService() {
     val now = SystemClock.uptimeMillis()
     lastPollAt = now
     val root = rootInActiveWindow
-    when (root?.packageName?.toString()) {
-      INSTAGRAM -> {
-        lastInstagramAt = now
-        instagramWindow = root!!.windowId
+    val app = root?.packageName?.toString()
+    val current = Feed.of(app)
+    when {
+      current != null -> {
+        if (current != feed) switchTo(current)
+        lastFeedAt = now
+        feedWindow = root!!.windowId
         track(root, now)
       }
-      packageName -> lastInstagramAt = now // our own button was just touched
-      else -> if (now - lastInstagramAt > 150) return stopWatching()
+      app == packageName -> lastFeedAt = now // our own button was just touched
+      else -> if (now - lastFeedAt > 150) return stopWatching()
     }
     val waiting = onScreen.any { it.state.verdict == Verdict.PENDING }
     val delay = when {
@@ -166,11 +173,20 @@ class ReelsGuardService : AccessibilityService() {
     tracker.postDelayed(pollTask, delay)
   }
 
+  /** Another app's views never match the old ones, so nothing is lost. */
+  private fun switchTo(next: Feed) {
+    feed = next
+    tracked.clear()
+    pageHeight = 0
+    swipesWithoutReel = 0
+    log { "feed ${next.appName}" }
+  }
+
   private fun track(root: AccessibilityNodeInfo, now: Long) {
-    val reels = ReelsScreen.pages(root) ?: return
+    val reels = feed.pages(root) ?: return
     if (reels.size == 1) pageHeight = maxOf(pageHeight, reels[0].bounds.height())
     val gap = reels.sumOf { it.bounds.height() } < pageHeight * 0.97f
-    val pages = if (!gap) reels else reels + ReelsScreen.anyPages(root).filter { p ->
+    val pages = if (!gap) reels else reels + feed.anyPages(root).filter { p ->
       reels.none { Rect.intersects(it.bounds, p.bounds) }
     }
     if (pages.isEmpty()) {
@@ -185,13 +201,15 @@ class ReelsGuardService : AccessibilityService() {
     tracked.retainAll { it in onScreen }
     publish() // before anything slow: every millisecond here is a visible part of the next Reel
 
-    // Instagram fills in a caption only when its strip near the bottom comes on screen. Asking earlier
+    // The apps fill in a caption only when its strip near the bottom comes on screen. Asking earlier
     // would stall the cover for nothing.
     val total = onScreen.sumOf { it.bounds.height() }
     if (onScreen.any { (it.state.caption == null || it.labelChanged) && it.bounds.height() > total * 0.85f }) {
-      val captions = ReelsScreen.captions(root)
+      val captions = feed.captions(root)
       for (t in onScreen) {
-        val text = captions.firstOrNull { (top, _) -> top in t.bounds.top until t.bounds.bottom }?.second ?: continue
+        val mine = captions.filter { it.top in t.bounds.top until t.bounds.bottom }
+        val text = mine.joinToString("\n") { it.text }
+        if (text.isEmpty()) continue
         if (t.labelChanged) {
           t.labelChanged = false
           if (t.state.caption != null && t.state.caption != text) reset(t, now)
@@ -200,19 +218,14 @@ class ReelsGuardService : AccessibilityService() {
           t.state.caption = text
           log { "caption +${now - touchAt} top=${t.bounds.top}" }
           matcher.find(text, Source.CAPTION)?.let(t.state::flag)
-          checkSmart(t.state, SmartText.caption(text))
+          checkSmart(t.state, SmartText.caption(mine.filter { it.main }.joinToString("\n") { it.text }))
         }
       }
     }
     for (t in onScreen) {
       if (!moving && t.state.settledAt == null) {
         t.state.settledAt = now
-        if (t.label.isEmpty() && t.state.caption == null) {
-          val text = ReelsScreen.allText(t.node)
-          log { "other page: ${text.replace('\n', '|').take(160)}" }
-          t.state.caption = text
-          matcher.find(text, Source.CAPTION)?.let(t.state::flag)
-        }
+        if (feed.readAllWhenStopped || t.label.isEmpty() && t.state.caption == null) readAll(t, now)
       }
       t.state.decide(settings.strictness, now)
       report(t, now)
@@ -277,7 +290,7 @@ class ReelsGuardService : AccessibilityService() {
     captureBusy = true
     captureStartedAt = now
     state.captureStarted(now)
-    reader.read(root.windowId, Rect(t.bounds), SystemClock::uptimeMillis) { result -> tracker.post {
+    reader.read(root.windowId, Rect(t.bounds), feed.crop, SystemClock::uptimeMillis) { result -> tracker.post {
       captureBusy = false
       if (result == null) state.videoFailed()
       else {
@@ -290,13 +303,34 @@ class ReelsGuardService : AccessibilityService() {
     } }
   }
 
+  /**
+   * Waits for the result only when there is no caption: TikTok's caption, author and tag are known before
+   * the video stops, so its full read (0.3-0.7 s) only adds the sound's name and may hide it a moment later.
+   */
+  private fun readAll(t: Tracked, now: Long) {
+    val state = t.state
+    val node = t.node
+    val wait = state.caption == null
+    if (wait) state.checkStarted(now)
+    pageReader.execute {
+      val text = runCatching { allText(node) }.getOrDefault("")
+      tracker.post {
+        if (wait) state.checkDone()
+        log { "all text in ${SystemClock.uptimeMillis() - now} ms: ${text.replace('\n', '|').take(200)}" }
+        if (state.caption == null) state.caption = text
+        matcher.find(text, Source.CAPTION)?.let(state::flag)
+        if (watching) pollNow()
+      }
+    }
+  }
+
   /** Only for what the word list let through: the model can hide more Reels, never show one. */
   private fun checkSmart(state: ReelState, text: String?) {
     if (text == null || !settings.smartActive || state.verdict == Verdict.SPOILER || state.verdict == Verdict.REVEALED) return
-    state.smartStarted(SystemClock.uptimeMillis())
+    state.checkStarted(SystemClock.uptimeMillis())
     smart.score(text) { p ->
       tracker.post {
-        state.smartDone()
+        state.checkDone()
         if (p != null && p >= SmartCheck.CUTOFF && settings.smartActive) state.flag(Match(Presets.marvel, "smart %.2f".format(p), smart = true))
         if (watching) pollNow()
       }
@@ -337,7 +371,7 @@ class ReelsGuardService : AccessibilityService() {
     }
     if (settings.cover == CoverStyle.BLACK) return show(null)
     val start = SystemClock.uptimeMillis()
-    reader.blurred(instagramWindow) { still -> tracker.post {
+    reader.blurred(feedWindow) { still -> tracker.post {
       log { "still ${still?.width}x${still?.height} in ${SystemClock.uptimeMillis() - start} ms late=$shown" }
       show(still)
     } }
@@ -351,11 +385,12 @@ class ReelsGuardService : AccessibilityService() {
     store.mutedByApp = on
   }
 
-  /** An Instagram update could rename what we look for. Say so instead of silently letting everything through. */
+  /** An app update could rename what we look for. Say so instead of silently letting everything through. */
   private fun noteReelSwipe() {
     if (++swipesWithoutReel < 25 || warned) return // one swipe sends about three events
     warned = true
-    main.post { Toast.makeText(this, R.string.cannot_read_reels, Toast.LENGTH_LONG).show() }
+    val name = feed.appName
+    main.post { Toast.makeText(this, getString(R.string.cannot_read_reels, name), Toast.LENGTH_LONG).show() }
   }
 
   private inline fun log(message: () -> String) { if (debug) Log.d("Antispoiler", message()) }
@@ -370,6 +405,7 @@ class ReelsGuardService : AccessibilityService() {
       mute(false)
       cover.detach()
       reader.close()
+      pageReader.shutdownNow()
       smart.close()
       tracker.looper.quitSafely()
     }

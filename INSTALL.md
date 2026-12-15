@@ -16,12 +16,12 @@ Hidden Reels are blurred. To see nothing of them at all, choose **Plain black** 
 **Smart check (beta)** is off at first. It also hides Reels that sound like a spoiler without naming Marvel.
 It hides some harmless Reels too, often about other films and books.
 
-Open Instagram Reels. Every Reel is covered for about half a second after it stops, then shown or hidden.
+Open Instagram Reels or TikTok. Every video is covered for about half a second after it stops (a bit longer on TikTok), then shown or hidden.
 
-The app reads only Instagram's screen, has no internet permission, and saves only your settings and two counters.
+The app reads only Instagram's and TikTok's screens, has no internet permission, and saves only your settings and two counters.
 
 **It can't catch** spoilers that are only spoken or shown without text, Cyrillic text inside
-the video, comments, or anything outside Reels (Stories, the main feed, TikTok).
+the video, comments, or anything outside Reels and TikTok's video feed (Stories, Instagram's main feed).
 
 ## Українською
 
@@ -29,7 +29,7 @@ the video, comments, or anything outside Reels (Stories, the main feed, TikTok).
 2. Відкрийте Doomless і натисніть **Спеціальні можливості**.
 3. У завантажених додатках відкрийте **Doomless**, увімкніть і дозвольте доступ.
    Якщо перемикач заблоковано: Doomless → **Про додаток** → ⋮ → **Дозволити обмежені налаштування**.
-4. Залиште суворість **Сувора**.
+4. Залиште суворість **Сувора**. Працює в Instagram Reels і TikTok.
 5. Приховані Reels розмиваються. Щоб не бачити їх зовсім, виберіть **Чорний** у розділі **Екран приховування**.
 6. **Розумна перевірка (бета)** спочатку вимкнена. Вона ховає ще й Reels, які звучать як спойлер, навіть без назв Marvel.
    Інколи ховає й безпечні, часто про інші фільми та книжки.

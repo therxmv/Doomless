@@ -13,8 +13,8 @@ android {
     applicationId = "com.antispoiler.app"
     minSdk = 34
     targetSdk = 36
-    versionCode = 8
-    versionName = "0.7.1"
+    versionCode = 9
+    versionName = "0.8"
     ndk { abiFilters += "arm64-v8a" }
   }
 

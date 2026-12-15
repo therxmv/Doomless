@@ -2,7 +2,7 @@ package com.antispoiler.app.smart
 
 /** Prepares what was read from the screen for the model, or returns null when there is nothing it could judge. */
 object SmartText {
-  private val INSTAGRAM_WORDS = setOf("reels", "friends", "likes", "follow", "following")
+  private val APP_WORDS = setOf("reels", "friends", "likes", "follow", "following", "community", "for", "you")
   private val WORD = Regex("[\\p{L}\\p{N}']+")
   private val TAG = Regex("[#@][\\p{L}\\p{N}_.]+")
 
@@ -12,7 +12,7 @@ object SmartText {
   fun video(raw: String): String? {
     val lines = raw.lines().filter { line ->
       val words = WORD.findAll(line).map { it.value }.filter { w -> w.count(Char::isLetter) >= 2 }.toList()
-      words.isNotEmpty() && words.any { it.lowercase() !in INSTAGRAM_WORDS }
+      words.isNotEmpty() && words.any { it.lowercase() !in APP_WORDS }
     }
     val text = lines.joinToString(" ")
     val long = WORD.findAll(text).map { it.value }.filter { it.length >= 3 && it.any(Char::isLetter) }.toList()
