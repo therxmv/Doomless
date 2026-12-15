@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.0 (2026-12-15)
 - New application ID, com.therxmv.doomless. This version installs as a separate app: uninstall the old Doomless, then set this one up and turn on its Accessibility permission again. Settings don't carry over.
 
 ## 0.8 (2026-12-15)
