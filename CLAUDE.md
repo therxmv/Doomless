@@ -38,7 +38,7 @@ Python 3.12 (torch, transformers, tokenizers, onnxruntime, numpy) pipeline for t
 
 ## ocr/
 
-`eslav.py` downloads PaddleOCR's `eslav_PP-OCRv5_mobile_rec` at a pinned revision, converts it with paddle2onnx, stops unless the ONNX model gives Paddle's output on rendered Cyrillic lines, and writes the model, its alphabet, the CTC fixture and the debug self-test pictures into the app (Python 3.12: paddlepaddle, paddle2onnx, onnxruntime, huggingface_hub, pillow, numpy, pyyaml). Debug builds include `OcrSelfTestActivity`, which reads those pictures the way the service does (`adb shell am start -n com.therxmv.doomless/.OcrSelfTestActivity`, log tag `OcrSelfTest`).
+`eslav.py` downloads PaddleOCR's `eslav_PP-OCRv5_mobile_rec` at a pinned revision, converts it with paddle2onnx, stops unless the ONNX model gives Paddle's output on rendered Cyrillic lines, and writes the model, its alphabet, the CTC fixture and the debug self-test pictures into the app (Python 3.12: paddlepaddle, paddle2onnx, onnxruntime, huggingface_hub, pillow, numpy, pyyaml). Debug builds include `OcrSelfTestActivity`, which reads those pictures the way the service does (`adb shell am start -n com.therxmv.doomless/.OcrSelfTestActivity`, log tag `OcrSelfTest`). `OcrSelfTestReceiver` runs the same test without a screen, with Instagram or TikTok in front, which is how the service is scheduled: `adb shell am broadcast -n com.therxmv.doomless/.OcrSelfTestReceiver --ei threads 2 --ei rounds 3`. Timings taken in the foreground are about twice as fast as in the service.
 
 ## FINDINGS.md
 

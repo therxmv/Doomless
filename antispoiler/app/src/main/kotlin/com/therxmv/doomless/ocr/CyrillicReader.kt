@@ -18,11 +18,13 @@ import java.nio.channels.FileChannel
  * (Russian, Ukrainian, Belarusian; see ocr/eslav.py). ML Kit still finds the lines: this only reads them again.
  * Not thread-safe: the caller's single thread (the video text reader's) does all the work.
  */
-class CyrillicReader(private val context: Context, private val log: (String) -> Unit) {
+class CyrillicReader(private val context: Context, private val log: (String) -> Unit, private val threads: Int = THREADS) {
   private class Model(val session: OrtSession, val alphabet: List<String>)
 
   private var model: Model? = null
   private var failed = false
+  private var cropMs = 0L
+  private var modelMs = 0L
 
   /** About 8 MB, read in place from the APK. Loading takes a moment, so do it before the first video. */
   fun load() {
@@ -35,7 +37,7 @@ class CyrillicReader(private val context: Context, private val log: (String) -> 
         fd.createInputStream().channel.use { it.map(FileChannel.MapMode.READ_ONLY, fd.startOffset, fd.declaredLength) }
       }
       val session = OrtSession.SessionOptions().use { o ->
-        o.setIntraOpNumThreads(THREADS)
+        o.setIntraOpNumThreads(threads)
         OrtEnvironment.getEnvironment().createSession(bytes, o)
       }
       Model(session, alphabet).also { m ->
@@ -47,8 +49,8 @@ class CyrillicReader(private val context: Context, private val log: (String) -> 
 
   fun close() { model?.session?.close(); model = null }
 
-  /** [lines] read again as Cyrillic, out of [tried] that looked like misread Cyrillic. */
-  class Reread(val lines: Map<Text.Line, Ocr.Read>, val tried: Int) {
+  /** [lines] read again as Cyrillic, out of [tried] that looked like misread Cyrillic; time spent cutting lines out and in the model. */
+  class Reread(val lines: Map<Text.Line, Ocr.Read>, val tried: Int, val cropMs: Long, val modelMs: Long) {
     /** ML Kit's text with the lines read again replaced. */
     fun replace(r: Text): String = r.textBlocks.joinToString("\n") { b -> b.lines.joinToString("\n") { l -> lines[l]?.text ?: l.text } }
   }
@@ -60,6 +62,7 @@ class CyrillicReader(private val context: Context, private val log: (String) -> 
   fun reread(lines: List<Text.Line>, full: Bitmap, area: Rect, scale: Float): Reread {
     val tried = lines.filter { Ocr.mayBeCyrillic(it.text) }.take(MAX_LINES)
     val read = HashMap<Text.Line, Ocr.Read>()
+    cropMs = 0; modelMs = 0
     for (line in tried) {
       val b = line.boundingBox ?: continue
       val box = Rect(
@@ -68,7 +71,7 @@ class CyrillicReader(private val context: Context, private val log: (String) -> 
       )
       read(full, box)?.let { read[line] = it }
     }
-    return Reread(read, tried.size)
+    return Reread(read, tried.size, cropMs, modelMs)
   }
 
   /**
@@ -82,7 +85,12 @@ class CyrillicReader(private val context: Context, private val log: (String) -> 
     val padY = box.height() * PAD_Y
     val area = Rect((box.left - padX).toInt(), (box.top - padY).toInt(), (box.right + padX).toInt(), (box.bottom + padY).toInt())
     if (!area.intersect(0, 0, full.width, full.height) || area.height() < MIN_LINE_HEIGHT) return null
-    return runCatching { run(m, gpuScaled(full, area, Ocr.width(area.width(), area.height()), Ocr.HEIGHT)) }.onFailure { log("cyrillic reader failed: $it") }.getOrNull()
+    return runCatching {
+      val t0 = SystemClock.uptimeMillis()
+      val line = gpuScaled(full, area, Ocr.width(area.width(), area.height()), Ocr.HEIGHT)
+      val t1 = SystemClock.uptimeMillis()
+      run(m, line).also { cropMs += t1 - t0; modelMs += SystemClock.uptimeMillis() - t1 }
+    }.onFailure { log("cyrillic reader failed: $it") }.getOrNull()
       ?.takeIf { Ocr.mostlyCyrillic(it.text) && it.confidence >= MIN_CONFIDENCE }
   }
 
@@ -102,6 +110,11 @@ class CyrillicReader(private val context: Context, private val log: (String) -> 
   }
 
   companion object {
+    /**
+     * Pixel 8, ms per line in the background with Instagram playing, as the service runs: 1 thread 149-153, 2: 77-86,
+     * 3: 65-93, 4: 69-99, 6: 116-135. In front, 4 threads were twice as fast (34 ms), but the service never is in front.
+     * ORT's XNNPACK was no faster.
+     */
     private const val THREADS = 2
     /** Each line takes tens of milliseconds on the slower cores. */
     const val MAX_LINES = 6

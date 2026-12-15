@@ -191,7 +191,32 @@ OCR speed, cover following the page, real finger swipes, very fast flings, other
 - APK 99.28 MB (1.0) -> 107.19 MB: +7.9 MB, the model in fp32, stored uncompressed. Not quantized.
 - Timing on the emulator isn't usable: the second read of 3-5 lines took 150-190 ms in the quietest run and up to 3.4 s when the
   Mac was busy (ML Kit slowed down just as much).
-- Not tested: no phone was connected. So nothing was run in the service itself (screenshots as hardware buffers, the buffer kept open
-  until the lines are cut out), or on Instagram or TikTok. Decision time, memory and battery against 0.8 (0.47 s median, 286 MB)
-  weren't measured either, and no real Reel with Cyrillic text was tried. Also untested: misread Cyrillic that looks like ordinary lowercase
-  Latin (it isn't picked), the cost of reading English lines in capitals twice, and rotated or curved text.
+
+## On the phone (same day)
+
+Pixel 8, Android 17 (SDK 37), Instagram 458.0.0.58.163, TikTok 48.1.4. Strict with Smart check on. adb-injected swipes.
+The old app (0.8, com.antispoiler.app) is still installed, with its Accessibility service off.
+
+- Self-test pictures, in front: same as the emulator (18 of 20 lines found, all 18 read as Cyrillic, 15 exact). Model loads in 120-240 ms.
+- Ms per line, model only. In front: 1 thread 74, 2: 82-88, 3: 58, 4: 34-38, 6: 70, 8: 78. In the background with Instagram playing,
+  as the service runs (OcrSelfTestReceiver): 1: 149-153, 2: 77-86, 3: 65-93, 4: 69-99, 6: 116-135. So 2 threads, as for the Smart check.
+  ORT's XNNPACK was no faster, and dropping the padding to 320 px changed neither speed nor accuracy. Cutting a line out takes 12-13 ms.
+  The service's process may use cores 0-7 (Android's foreground cpuset), not core 8.
+- Real Ukrainian and Russian text is read well: ads, posters, memes, recipes ("Збираємо адвент", "Торт без выпечки за 10 минут",
+  "РЕЗУЛЬТАТИ ЖЕРЕБКУВАННЯ 1/4 ФІНАЛУ"). Common mistakes: і read as и, ' dropped, a letter lost at a line's edge.
+  Stylised English in capitals (perfume names, "CHRISTMAS COUNTDOWN") is picked for a second read and rightly thrown away.
+- Instagram, two runs of 30 Reels: 26 + 23 shown, 4 + 7 hidden. About half the captures had lines to read again,
+  taking a median 277 ms (2 threads) and 189 ms (4 threads), at most 775 ms.
+  Decision after a Reel stops, shown Reels: median 0.71 s and 0.76 s (0.8: 0.47-0.55 s). Split within the runs: with Cyrillic lines
+  0.76 s and 0.84 s, without 0.46 s and 0.64 s. So a Reel with Cyrillic text now waits roughly 0.1-0.3 s longer.
+- TikTok, 25 videos (slow drags: TikTok ignored fast injected flicks on a photo post, which looked like a hang): 25 recognised, 13 hidden,
+  12 shown, decision median 0.70 s (0.8: 0.69 s). TikTok already waits about as long for its own page read.
+- 29 hidden in the logged runs (13 "avengers", other names, 7 by the Smart check, 1 "доктор дум" from a caption). None was hidden because
+  of the Cyrillic reading: no video in the feed had Marvel names in Cyrillic text. The Smart check now gets readable Ukrainian
+  instead of nonsense for the lines read again, and scored it low. One false alarm (0.98) came from misread Cyrillic that wasn't read
+  again ("MMXAMN0 CEPTIW49R ...") and still got past SmartText.video; that filter is unchanged.
+- Memory: debug service after the benchmarks 273-305 MB PSS; fresh release service after 15 Reels and 10 TikToks 252-283 MB (0.8: 286 MB).
+- Release build on the phone: 15 Reels and 10 TikToks, a spoiler hidden, Cyrillic and English videos shown, no crash or restart.
+  Release builds don't log, so the Cyrillic reader running inside the release service wasn't seen directly; the minified self-test shows it loads.
+- Not tested: battery, real finger swipes, phones other than the Pixel 8, a real Reel with Cyrillic Marvel names in the video, misread
+  Cyrillic that looks like ordinary lowercase Latin (it isn't picked), rotated or curved text.

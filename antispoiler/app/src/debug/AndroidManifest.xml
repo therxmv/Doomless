@@ -6,5 +6,6 @@
         <activity android:name=".DustPreviewActivity" android:exported="true" />
         <!-- adb shell am start -n com.therxmv.doomless/.OcrSelfTestActivity -->
         <activity android:name=".OcrSelfTestActivity" android:exported="true" />
+        <receiver android:name=".OcrSelfTestReceiver" android:exported="true" />
     </application>
 </manifest>

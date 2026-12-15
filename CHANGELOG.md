@@ -4,6 +4,7 @@
 - Cyrillic text inside videos is now read (Ukrainian, Russian, Belarusian), in Strict and Super strict. Before, only Cyrillic captions were checked.
 - "Думсдей", Doomsday spelled in Cyrillic, now counts as Marvel.
 - The APK grew by 8 MB, to 107 MB.
+- Reels with Cyrillic text in the video are shown about 0.1-0.3 s later, while it is read.
 
 ## 1.0 (2026-12-15)
 - New application ID, com.therxmv.doomless. This version installs as a separate app: uninstall the old Doomless, then set this one up and turn on its Accessibility permission again. Settings don't carry over.

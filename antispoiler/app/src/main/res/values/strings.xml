@@ -21,7 +21,7 @@
     <string name="relaxed">Relaxed</string>
     <string name="relaxed_detail">Hides videos whose caption or hashtags name the topic. No cover while checking, and text in the video isn\'t read.</string>
     <string name="strict">Strict</string>
-    <string name="strict_detail">Covers every video for a moment. Also checks characters, actors and English text in the video.</string>
+    <string name="strict_detail">Covers every video for a moment. Also checks characters, actors and English and Cyrillic text in the video.</string>
     <string name="super_strict">Super strict</string>
     <string name="super_strict_detail">Like Strict, but rechecks about once a second and keeps videos with no readable text hidden. Uses more battery.</string>
     <string name="cover">Cover</string>
