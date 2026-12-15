@@ -167,7 +167,7 @@ OCR speed, cover following the page, real finger swipes, very fast flings, other
 - Only names moved: no logic, timing or capture code changed. The antispoiler/ folder and the Antispoiler log tag are unchanged.
 - Not tested: on a phone (installing next to the old app, turning on Accessibility, Instagram and TikTok).
 
-# Cyrillic text in videos (2026-12-15, unreleased)
+# Cyrillic text in videos in 1.1 (2026-12-15)
 
 - New languages (Spanish, German and so on) were left out on purpose: English and Cyrillic cover the feeds seen so far, and the one
   measured gap was Cyrillic text inside videos.

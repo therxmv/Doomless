@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1 (2026-12-15)
 - Cyrillic text inside videos is now read (Ukrainian, Russian, Belarusian), in Strict and Super strict. Before, only Cyrillic captions were checked.
 - "Думсдей", Doomsday spelled in Cyrillic, now counts as Marvel.
 - The APK grew by 8 MB, to 107 MB.
